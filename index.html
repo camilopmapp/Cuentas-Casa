@@ -13,7 +13,7 @@
     --verde:#166534; --verde2:#e6f2ea; --rojo:#c2410c; --rojo2:#fdeee6; --azul:#1d4ed8; --azul2:#e8eefc;
     --ambar:#92400e; --ambar2:#fdf3e3;
     --cam:#0f9f6e; --cam2:#e2f6ee; --ld:#8b5cf6; --ld2:#f0eafe;
-    --deb1:#f43f5e; --deb2:#fb923c; --afa1:#2563eb; --afa2:#06b6d4; --cer1:#059669; --cer2:#34d399;
+    --deb1:#047857; --deb2:#10b981; --afa1:#6d28d9; --afa2:#a78bfa; --cer1:#b45309; --cer2:#f59e0b;
     --sombra:0 1px 2px rgba(20,24,22,.04),0 6px 20px rgba(20,24,22,.06);
     --r:18px;
   }
@@ -87,7 +87,12 @@
   .etq.abono{background:var(--azul2);color:var(--azul)}
   .etq.ajuste{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
   .num{font-variant-numeric:tabular-nums}
-  .pos{color:var(--rojo)} .neg{color:var(--azul)}
+  .pos{color:var(--cam)} .neg{color:var(--ld)}
+  .ini{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10px;font-weight:800;color:#fff;margin-right:6px;vertical-align:2px;line-height:1}
+  .ini.cam{background:var(--cam)} .ini.ld{background:var(--ld)}
+  .tabla td.n,.tabla th.n{white-space:nowrap}
+  .grafica .entre{flex-wrap:wrap;row-gap:4px}
+  .grafica .ley{white-space:nowrap}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
   .dot.cam{background:var(--cam)} .dot.ld{background:var(--ld)}
   /* Barra partida */
@@ -107,7 +112,7 @@
   .mesnav button{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:22px;box-shadow:var(--sombra)}
   .totales{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:6px}
   .totales div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sombra);border-top:4px solid var(--line)}
-  .totales div.cam{border-top-color:var(--cam)} .totales div.ld{border-top-color:var(--ld)} .totales div.sal{border-top-color:var(--verde)}
+  .totales div.cam{border-top-color:var(--cam)} .totales div.ld{border-top-color:var(--ld)} .totales div.sal{border-top-color:var(--muted)}
   .totales small{display:block;color:var(--muted);font-size:12px}
   .totales b{font-size:16px}
   .card.cam-t .titulo{color:var(--cam)} .card.ld-t .titulo{color:var(--ld)}
@@ -220,10 +225,10 @@
         <div class="card">
           <p class="titulo">Saldo por año</p>
           <table class="tabla" id="rAnios"></table>
-          <p class="sub" style="margin-top:10px;font-size:12.5px">Positivo: Camilo le debe a Luz Derly. Negativo: Luz Derly le debe a Camilo.</p>
+          <p class="sub" style="margin-top:10px;font-size:12.5px">La letra indica quién debe: <span class="ini cam">C</span>Camilo · <span class="ini ld">L</span>Luz Derly.</p>
         </div>
         <div class="card span2 grafica">
-          <div class="entre"><p class="titulo" style="margin:0">Últimos 12 meses</p><span class="sub" style="font-size:12.5px"><span class="dot" style="background:var(--deb1)"></span>Camilo debe <span class="dot" style="background:var(--afa1);margin-left:8px"></span>Le deben</span></div>
+          <div class="entre"><p class="titulo" style="margin:0">Últimos 12 meses</p><span class="sub ley" style="font-size:12.5px"><span class="dot" style="background:var(--cam)"></span>Camilo debe <span class="dot" style="background:var(--ld);margin-left:8px"></span>Luz Derly debe</span></div>
           <div id="rGrafica"></div>
         </div>
       </div>
@@ -589,7 +594,8 @@ function textoSaldo(s){
   return r>0 ? {t:"Camilo le debe a Luz Derly", c:"debe", m:fmt(r)} : {t:"Luz Derly le debe a Camilo", c:"afavor", m:fmt(-r)};
 }
 const mesesOrdenados = () => [...E.meses.keys()].sort();
-const firmado = s => (Math.round(s)<0?"−":"")+fmt(Math.abs(s));
+const firmado = s => { const r=Math.round(s); return r===0 ? fmt(0) : fmt(Math.abs(s))+" · debe "+(r>0?"Camilo":"Luz Derly"); };
+const saldoH = s => { const r=Math.round(s); return r===0 ? fmt(0) : `<span class="ini ${r>0?"cam":"ld"}">${r>0?"C":"L"}</span>${fmt(Math.abs(s))}`; };
 const clase = s => Math.round(s)>0?"pos":Math.round(s)<0?"neg":"";
 
 function render(){
@@ -667,7 +673,7 @@ function renderResumen(){
   $("rDesde").textContent = `Cuenta desde ${nombreMes(desde).toLowerCase()} hasta hoy`;
   const km=mesActual(), m=E.meses.get(km), sm=saldoMes(m), tm=textoSaldo(sm);
   $("rMesNombre").textContent=nombreMes(km);
-  $("rMesSaldo").textContent=firmado(sm); $("rMesSaldo").className="num "+clase(sm);
+  $("rMesSaldo").innerHTML=saldoH(sm); $("rMesSaldo").className="num "+clase(sm);
   $("rMesDetalle").textContent = m?.items?.length ? `${m.items.length} movimientos · ${tm.t.replace(/^Están/,"están")} ${Math.round(sm)?tm.m:""}` : "Sin movimientos este mes";
   $("rSplit").innerHTML = barraPartida(m?.items);
   grafica();
@@ -676,8 +682,8 @@ function renderResumen(){
   $("rPend").innerHTML=pend.map(p=>`<li data-id="${esc(p.id)}"><span class="ico">${icono(p)}<span class="pq ${p.pago==="camilo"?"cam":"ld"}">${p.pago==="camilo"?"C":"L"}</span></span><div class="c"><b>${esc(p.concepto)}</b><small>${nombreMes(p.mes)} · paga ${NOMBRES[p.pago]}</small></div><div class="v">Registrar ›</div></li>`).join("");
   $("rPend").querySelectorAll("li[data-id]").forEach(li=>li.onclick=()=>{ const p=E.pendientes.find(x=>x.id===li.dataset.id); abrirDialogo(p.mes,null,"gasto",p); });
   const filas=[...anios.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
-  $("rAnios").innerHTML = filas.map(([a,s])=>`<tr class="clic" data-a="${a}"><td>${a}</td><td class="n ${clase(s)}">${firmado(s)}</td></tr>`).join("")
-    + (filas.length?`<tr><td><b>Total</b></td><td class="n"><b>${firmado(total)}</b></td></tr>`:"");
+  $("rAnios").innerHTML = filas.map(([a,s])=>`<tr class="clic" data-a="${a}"><td>${a}</td><td class="n ${clase(s)}">${saldoH(s)}</td></tr>`).join("")
+    + (filas.length?`<tr><td><b>Total</b></td><td class="n"><b>${saldoH(total)}</b></td></tr>`:"");
   $("rAnios").querySelectorAll("tr.clic").forEach(tr=>tr.onclick=()=>{ mostrarVista("historial"); setTimeout(()=>document.querySelector(`#hTabla tr[data-anio="${tr.dataset.a}"]`)?.scrollIntoView({block:"start"}),50); });
 }
 
@@ -698,7 +704,7 @@ function renderMes(){
   const D=items.filter(i=>i.pago==="derly"&&esGasto(i)), C=items.filter(i=>i.pago==="camilo"&&esGasto(i)), O=items.filter(i=>!esGasto(i));
   const sum=a=>a.reduce((s,i)=>s+Number(i.valor||0),0);
   $("mTotD").textContent=fmt(sum(D)); $("mTotC").textContent=fmt(sum(C));
-  const s=saldoMes(m); $("mSaldo").textContent=firmado(s); $("mSaldo").className="num "+clase(s);
+  const s=saldoMes(m); $("mSaldo").innerHTML=saldoH(s); $("mSaldo").className="num "+clase(s);
   $("mSplit").innerHTML=barraPartida(items);
   const pinta=(ul,arr)=>{ $(ul).innerHTML = arr.length?arr.map(itemLi).join(""):'<li class="vacio" style="cursor:default">Sin registros</li>'; };
   pinta("mListaD",D); pinta("mListaC",C); pinta("mListaO",O);
@@ -723,9 +729,9 @@ function renderHistorial(){
   let html='<tr><th>Mes</th><th class="n">Saldo</th><th class="n">Acumulado</th></tr>', anio="";
   for(const k of [...ks].reverse()){
     const a=k.slice(0,4);
-    if(a!==anio){ anio=a; const sa=ks.filter(x=>x.startsWith(a)).reduce((s,x)=>s+saldoMes(E.meses.get(x)),0); html+=`<tr class="anio" data-anio="${a}"><td>${a}</td><td class="n">${firmado(sa)}</td><td></td></tr>`; }
+    if(a!==anio){ anio=a; const sa=ks.filter(x=>x.startsWith(a)).reduce((s,x)=>s+saldoMes(E.meses.get(x)),0); html+=`<tr class="anio" data-anio="${a}"><td>${a}</td><td class="n">${saldoH(sa)}</td><td></td></tr>`; }
     const s=saldoMes(E.meses.get(k));
-    html+=`<tr class="clic" data-k="${k}"><td>${MESES[+k.slice(5)-1]}</td><td class="n ${clase(s)}">${firmado(s)}</td><td class="n sub">${k in acums?firmado(acums[k]):"saldado"}</td></tr>`;
+    html+=`<tr class="clic" data-k="${k}"><td>${MESES[+k.slice(5)-1]}</td><td class="n ${clase(s)}">${saldoH(s)}</td><td class="n sub">${k in acums?saldoH(acums[k]):"saldado"}</td></tr>`;
   }
   $("hTabla").innerHTML=html;
   $("hTabla").querySelectorAll("tr[data-k]").forEach(tr=>tr.onclick=()=>{ E.mes=tr.dataset.k; mostrarVista("mes"); });
