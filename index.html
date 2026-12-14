@@ -37,6 +37,9 @@
   button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   .oculto{display:none!important}
   header{position:sticky;top:0;z-index:5;background:linear-gradient(120deg,#14532d,#0f766e);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+  header{flex-wrap:wrap}
+  #offBar{flex-basis:100%;margin:2px -18px -12px;padding:7px 18px;background:#f59e0b;color:#1f1300;font-size:13.5px;font-weight:600}
+  body.offline #fab,body.offline #rAbonar,body.offline #rPend .v,body.offline #aNuevoFijo{opacity:.45;filter:grayscale(1)}
   header h1{font-size:19px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
   header button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:7px 12px;font-size:14px}
   main{max-width:1040px;margin:0 auto;padding:18px 14px 160px}
@@ -203,6 +206,7 @@
   <header>
     <h1 id="hTitulo">Cuentas Casa</h1>
     <button id="recargar">Actualizar</button>
+    <div id="offBar" class="oculto">📴 <span id="offTxt">Sin conexión</span></div>
   </header>
   <main>
     <!-- RESUMEN -->
@@ -563,15 +567,36 @@ const api={
     for(let i=0;i<docs.length;i+=100){ const b=F.writeBatch(db); docs.slice(i,i+100).forEach(([r,d])=>b.set(r,d)); await b.commit(); progreso(Math.min(1,(i+100)/docs.length)); }
   }
 };
-function servidor(fn, ...args){ return api[fn](...args); }
+function servidor(fn, ...args){ if(E.offline && !["cargar","salir"].includes(fn)) return Promise.reject(new Error("sin conexión a internet")); return api[fn](...args); }
+function bloqueadoSinRed(){ if(E.offline||!navigator.onLine){ toast("📴 Sin conexión: solo puedes consultar"); return true; } return false; }
 
+const COPIA="cc_copia_v1";
+function guardarCopia(d){ try{ localStorage.setItem(COPIA, JSON.stringify({t:Date.now(), d})); }catch(e){} }
+function leerCopia(){ try{ return JSON.parse(localStorage.getItem(COPIA)||"null"); }catch(e){ return null; } }
+function conTiempo(p,ms){ return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("SIN_RED")),ms))]); }
+function fechaCorta(t){ return new Date(t).toLocaleString("es-CO",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}); }
+function modoSinConexion(t){
+  E.offline = t || E.offline || Date.now();
+  document.body.classList.add("offline");
+  $("offTxt").textContent = "Sin conexión · solo consulta · datos del "+fechaCorta(E.offline);
+  $("offBar").classList.remove("oculto");
+}
+function modoConConexion(){ E.offline=null; document.body.classList.remove("offline"); $("offBar").classList.add("oculto"); }
+function aplicarDatos(d){ E.items=d.items; E.fijos=d.fijos||[]; E.pendientes=d.pendientes||[]; E.yo=d.yo; E.config.desde=d.desde||"2020-01"; agrupar(); render(); }
 async function recargar(silencioso){
+  const copia=leerCopia();
+  if(!navigator.onLine && copia){ aplicarDatos(copia.d); modoSinConexion(copia.t); return; }
   try{
-    const d = await servidor("cargar");
-    E.items=d.items; E.fijos=d.fijos||[]; E.pendientes=d.pendientes||[]; E.yo=d.yo; E.config.desde=d.desde||"2020-01";
-    agrupar(); render();
+    const d = await conTiempo(servidor("cargar"), 15000);
+    guardarCopia(d); modoConConexion();
+    aplicarDatos(d);
     if(!silencioso) toast("Actualizado");
-  }catch(e){ console.error(e); E.error=(e&&e.message)||String(e); if(E.error.indexOf("SESION")>=0){ E.yo=null; mostrarLogin(); } else toast("No se pudo cargar: "+E.error); }
+  }catch(e){
+    console.error(e); E.error=(e&&e.message)||String(e);
+    if(E.error.indexOf("SESION")>=0){ E.yo=null; mostrarLogin(); return; }
+    if(copia){ E.error=null; aplicarDatos(copia.d); modoSinConexion(copia.t); if(!silencioso) toast("Sin conexión: mostrando la última copia"); }
+    else toast("No se pudo cargar: "+(E.error==="SIN_RED"?"sin conexión":E.error));
+  }
 }
 
 // ---------- Vistas ----------
@@ -749,6 +774,7 @@ function elegido(grupo){ return $(grupo).querySelector("button.sel")?.dataset.v;
 ["dPago","dTipo","dAbono"].forEach(g=>$(g).addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) elegir(g,b.dataset.v); }));
 
 function abrirDialogo(mes, item, modo, pend){
+  if(bloqueadoSinRed()) return;
   modo = item ? (item.tipo==="abono"?"abono":item.tipo==="ajuste"?"ajuste":"gasto") : (modo||"gasto");
   D={mes,item,modo,pend:pend||null};
   $("dTitulo").textContent = item ? "Editar" : pend ? "Registrar recibo" : modo==="abono"?"Registrar abono":"Nuevo gasto";
@@ -816,6 +842,7 @@ $("dOmitir").onclick=async()=>{
 let F=null;
 ["fPago","fTipo"].forEach(g=>$(g).addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) elegir(g,b.dataset.v); }));
 function abrirFijo(f){
+  if(bloqueadoSinRed()) return;
   F=f||null;
   $("fTitulo").textContent=f?"Editar gasto fijo":"Nuevo gasto fijo";
   $("fConcepto").value=f?.concepto||"";
@@ -930,6 +957,8 @@ fb().then(({A,auth})=>{
   });
 }).catch(e=>{ $("cargando").textContent="No se pudo conectar: "+(e.message||e); });
 $("cargando").onclick=()=>location.reload();
+addEventListener("offline",()=>{ if(E.yo) modoSinConexion(Date.now()); });
+addEventListener("online",()=>{ if(E.yo){ modoConConexion(); recargar(true).then(()=>{ if(!E.offline) toast("Conexión recuperada ✓"); }); } });
 </script>
 <script>if("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
