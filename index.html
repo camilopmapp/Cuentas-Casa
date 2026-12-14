@@ -117,8 +117,9 @@
   .mesnav button{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:22px;box-shadow:var(--sombra)}
   .totales{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:6px}
   .totales div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sombra);border-top:4px solid var(--line)}
-  .totales div.cam{border-top-color:var(--cam)} .totales div.ld{border-top-color:var(--ld)} .totales div.sal{border-top-color:var(--muted)}
-  .totales small{display:block;color:var(--muted);font-size:12px}
+  .totales div.cam{border-top-color:var(--cam)} .totales div.ld{border-top-color:var(--ld)} .totales div.sal{border-top-color:var(--muted)} .totales div.sal.cam{border-top-color:var(--cam)} .totales div.sal.ld{border-top-color:var(--ld)}
+  .totales small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .totales div{min-width:0;padding:12px 10px}
   .totales b{font-size:16px}
   .card.cam-t .titulo{color:var(--cam)} .card.ld-t .titulo{color:var(--ld)}
   .fab{position:fixed;right:max(18px,calc((100vw - 1040px)/2 + 18px));bottom:calc(80px + env(safe-area-inset-bottom));z-index:7;border-radius:999px;padding:15px 22px;box-shadow:0 10px 24px rgba(22,101,52,.35);font-size:16px;background:linear-gradient(135deg,#16a34a,#0f766e)}
@@ -249,7 +250,7 @@
       <div class="totales">
         <div class="ld"><small>Pagó Luz Derly</small><b class="num" id="mTotD"></b></div>
         <div class="cam"><small>Pagó Camilo</small><b class="num" id="mTotC"></b></div>
-        <div class="sal"><small>Saldo del mes</small><b class="num" id="mSaldo"></b></div>
+        <div class="sal" id="mSalCaja"><small id="mSaldoTit">Saldo del mes</small><b class="num" id="mSaldo"></b></div>
       </div>
       <div id="mSplit" style="margin-bottom:12px"></div>
       <div class="grid2 anim">
@@ -698,7 +699,7 @@ function renderMes(){
   const D=items.filter(i=>i.pago==="derly"&&esGasto(i)), C=items.filter(i=>i.pago==="camilo"&&esGasto(i)), O=items.filter(i=>!esGasto(i));
   const sum=a=>a.reduce((s,i)=>s+Number(i.valor||0),0);
   $("mTotD").textContent=fmt(sum(D)); $("mTotC").textContent=fmt(sum(C));
-  const s=saldoMes(m); $("mSaldo").innerHTML=saldoH(s); $("mSaldo").className="num "+clase(s);
+  const s=saldoMes(m), rs=Math.round(s); $("mSaldoTit").textContent = rs>0?"Debe Camilo":rs<0?"Debe Luz Derly":"A paz y salvo"; $("mSaldo").textContent=fmt(Math.abs(s)); $("mSaldo").className="num "+clase(s); $("mSalCaja").className="sal "+(rs>0?"cam":rs<0?"ld":"");
   $("mSplit").innerHTML=barraPartida(items);
   const pinta=(ul,arr)=>{ $(ul).innerHTML = arr.length?arr.map(itemLi).join(""):'<li class="vacio" style="cursor:default">Sin registros</li>'; };
   pinta("mListaD",D); pinta("mListaC",C); pinta("mListaO",O);
