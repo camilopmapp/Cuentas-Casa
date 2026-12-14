@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function familia() {
+      return request.auth != null && request.auth.uid in ['09GsFWTiVGPeNW4L46U4l3E3rcE3', 'uUemTUJIRrMkPWniJwskXa5YKIq2'];
+    }
+    match /meses/{mes} {
+      allow read: if familia();
+      allow write: if familia() && mes.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+    match /tablas/{id} {
+      allow read, write: if familia();
+    }
+    match /config/{doc} {
+      allow read, write: if familia();
+    }
+    match /{otro=**} {
+      allow read, write: if false;
+    }
+  }
+}
