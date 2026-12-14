@@ -267,7 +267,7 @@
     <datalist id="sugerencias"></datalist>
 
     <label for="dValor">Valor</label>
-    <input id="dValor" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej. 52580 o 31000+20000">
+    <input id="dValor" type="text" inputmode="decimal" autocomplete="off" placeholder="$ 52.580 o $ 31.000 + 20.000">
     <div class="sub" id="dValorVer"></div>
 
     <label for="dFecha">Fecha</label>
@@ -304,7 +304,7 @@
       <button type="button" data-v="solo_derly">Solo de Luz Derly</button>
     </div>
     <label for="fValor">Valor mensual</label>
-    <input id="fValor" type="text" inputmode="decimal" autocomplete="off" placeholder="Déjalo vacío si cambia cada mes">
+    <input id="fValor" type="text" inputmode="decimal" autocomplete="off" placeholder="$ — vacío si cambia cada mes">
     <label class="check"><input type="checkbox" id="fActivo" checked> Activo</label>
     <div class="error" id="fErr"></div>
     <div class="acciones">
@@ -348,6 +348,24 @@ function efecto(it){
 }
 const saldoMes = m => (m?.items||[]).reduce((s,it)=>s+efecto(it),0);
 
+// Muestra el valor mientras se escribe: $ 1.222.155 o $ 31.000 + 20.000
+function formatoValor(txt){
+  const t=String(txt).replace(/[^0-9+\-]/g,"");
+  if(!t) return "";
+  const partes=t.match(/[+\-]?[0-9]*/g).filter(x=>x!=="");
+  const fmtNum=n=>n?Number(n).toLocaleString("es-CO"):"";
+  let out="";
+  partes.forEach((p,i)=>{
+    const op=/^[+\-]/.test(p)?p[0]:"", num=p.replace(/^[+\-]/,"");
+    if(i===0) out+=(op==="-"?"-":"")+fmtNum(num);
+    else out+=" "+op+" "+fmtNum(num);
+  });
+  return "$ "+out;
+}
+function enlazarFormato(id){
+  const el=$(id);
+  el.addEventListener("input",()=>{ const v=formatoValor(el.value); if(v!==el.value){ el.value=v; try{ el.setSelectionRange(v.length,v.length); }catch(e){} } });
+}
 // Valor: acepta 52580, 52.580, 31000+20000, 85000+89300-1000
 function leerValor(txt){
   const limpio = String(txt).replace(/\s|\$/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".");
@@ -615,7 +633,7 @@ function abrirDialogo(mes, item, modo, pend){
   elegir("dTipo", item && modo==="gasto" ? item.tipo : pend?.tipo || "compartido");
   elegir("dAbono", item?.pago || E.yo || "camilo");
   $("dConcepto").value = item?.concepto || pend?.concepto || (modo==="abono"?"Abono":"");
-  $("dValor").value = item ? (item.detalle || String(item.valor)) : "";
+  $("dValor").value = item ? formatoValor(item.detalle || String(item.valor)) : "";
   $("dFecha").value = item?.fecha || (mes===mesActual()?hoyISO():`${mes}-01`);
   $("dNota").value = item?.nota || "";
   $("dErr").textContent=""; $("dValorVer").textContent="";
@@ -627,6 +645,7 @@ function abrirDialogo(mes, item, modo, pend){
   $("dlg").showModal();
   if(!item) setTimeout(()=>(pend?$("dValor"):$("dConcepto")).focus(),50);
 }
+enlazarFormato("dValor"); enlazarFormato("fValor");
 $("dValor").addEventListener("input",()=>{ const r=leerValor($("dValor").value); $("dValorVer").textContent = r && r.detalle ? `= ${fmt(r.total)}` : ""; });
 $("dCancelar").onclick=()=>$("dlg").close();
 $("dGuardar").onclick=async()=>{
@@ -674,7 +693,7 @@ function abrirFijo(f){
   $("fTitulo").textContent=f?"Editar gasto fijo":"Nuevo gasto fijo";
   $("fConcepto").value=f?.concepto||"";
   elegir("fPago",f?.pago||E.yo||"camilo"); elegir("fTipo",f?.tipo||"compartido");
-  $("fValor").value=f?.valor?String(f.valor):"";
+  $("fValor").value=f?.valor?formatoValor(String(f.valor)):"";
   $("fActivo").checked=f?f.activo:true;
   $("fErr").textContent=""; $("fBorrar").classList.toggle("oculto",!f);
   $("dlgF").showModal();
@@ -704,7 +723,7 @@ $("rAbonar").onclick=()=>{
   const total=totalDesde();
   abrirDialogo(mesActual(), null, "abono");
   elegir("dAbono", total>=0?"camilo":"derly");
-  $("dValor").value = Math.round(total) ? String(Math.abs(Math.round(total))) : "";
+  $("dValor").value = Math.round(total) ? formatoValor(String(Math.abs(Math.round(total)))) : "";
 };
 $("mAnt").onclick=()=>{ E.mes=sumarMes(E.mes,-1); renderMes(); };
 $("mSig").onclick=()=>{ E.mes=sumarMes(E.mes,1); renderMes(); };
