@@ -141,6 +141,11 @@
   input[type=text],input[type=email],input[type=password],input[type=date],input[type=search],select,textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
   input:focus,select:focus,textarea:focus{outline:2px solid var(--verde);outline-offset:0}
   .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .orden{margin:0 0 12px}
+  .orden>span{display:block;color:var(--muted);font-size:12px;margin:0 0 6px 2px}
+  .orden .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .orden .chips button{padding:7px 4px;font-size:13px;white-space:nowrap}
+  @media(min-width:760px){ .orden .chips{max-width:520px} }
   .chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 15px;font-size:14px;transition:all .15s}
   .chips button.sel{background:var(--verde);border-color:var(--verde);color:#fff}
   .chips button[data-v=camilo].sel{background:var(--cam);border-color:var(--cam)}
@@ -257,6 +262,7 @@
         <div class="sal" id="mSalCaja"><small id="mSaldoTit">Saldo del mes</small><b class="num" id="mSaldo"></b></div>
       </div>
       <div id="mSplit" style="margin-bottom:12px"></div>
+      <div class="orden"><span>Ordenar</span><div class="chips" id="mOrden"><button data-o="rec">Recientes</button><button data-o="ant">Antiguos</button><button data-o="val">Mayor valor</button><button data-o="az">A–Z</button></div></div>
       <div class="grid2 anim">
         <div class="card ld-t"><p class="titulo"><span class="dot ld"></span>Pagó Luz Derly</p><ul class="lista" id="mListaD"></ul></div>
         <div class="card cam-t"><p class="titulo"><span class="dot cam"></span>Pagó Camilo</p><ul class="lista" id="mListaC"></ul></div>
@@ -717,6 +723,18 @@ function itemLi(it){
   return `<li data-id="${esc(it.id)}"><span class="ico">${icono(it)}${q}</span><div class="c"><b>${String(it.id).startsWith("fijo-")?"📌 ":""}${etq}${esc(it.concepto)}</b>${extra?`<small>${extra}</small>`:""}</div><div class="v">${fmt(it.valor)}</div></li>`;
 }
 
+let ORDEN="rec"; try{ ORDEN=localStorage.getItem("cc_orden")||"rec"; }catch(e){}
+function ordenar(arr){
+  const pos=new Map(arr.map((x,i)=>[x,i]));
+  const f=i=>String(i.fecha||i.mes+"-00");
+  const por={
+    rec:(a,b)=>f(b).localeCompare(f(a))||pos.get(b)-pos.get(a),
+    ant:(a,b)=>f(a).localeCompare(f(b))||pos.get(a)-pos.get(b),
+    val:(a,b)=>Number(b.valor||0)-Number(a.valor||0)||pos.get(b)-pos.get(a),
+    az:(a,b)=>String(a.concepto||"").localeCompare(String(b.concepto||""),"es",{sensitivity:"base"})||pos.get(b)-pos.get(a)
+  };
+  return arr.slice().sort(por[ORDEN]||por.rec);
+}
 function renderMes(){
   const k=E.mes, m=E.meses.get(k), items=m?.items||[];
   $("mNombre").textContent=nombreMes(k);
@@ -727,7 +745,8 @@ function renderMes(){
   const s=saldoMes(m), rs=Math.round(s); $("mSaldoTit").textContent = rs>0?"Debe Camilo":rs<0?"Debe Luz Derly":"A paz y salvo"; $("mSaldo").textContent=fmt(Math.abs(s)); $("mSaldo").className="num "+clase(s); $("mSalCaja").className="sal "+(rs>0?"cam":rs<0?"ld":"");
   $("mSplit").innerHTML=barraPartida(items);
   const pinta=(ul,arr)=>{ $(ul).innerHTML = arr.length?arr.map(itemLi).join(""):'<li class="vacio" style="cursor:default">Sin registros</li>'; };
-  pinta("mListaD",D); pinta("mListaC",C); pinta("mListaO",O);
+  pinta("mListaD",ordenar(D)); pinta("mListaC",ordenar(C)); pinta("mListaO",ordenar(O));
+  document.querySelectorAll("#mOrden button").forEach(b=>b.classList.toggle("sel",b.dataset.o===ORDEN));
   $("mCardOtros").classList.toggle("oculto",!O.length);
   document.querySelectorAll("#v-mes li[data-id]").forEach(li=>li.onclick=()=>abrirDialogo(k, items.find(i=>i.id===li.dataset.id)));
 }
@@ -957,6 +976,7 @@ fb().then(({A,auth})=>{
   });
 }).catch(e=>{ $("cargando").textContent="No se pudo conectar: "+(e.message||e); });
 $("cargando").onclick=()=>location.reload();
+$("mOrden").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ORDEN=b.dataset.o; try{ localStorage.setItem("cc_orden",ORDEN); }catch(err){} renderMes(); };
 addEventListener("offline",()=>{ if(E.yo) modoSinConexion(Date.now()); });
 addEventListener("online",()=>{ if(E.yo){ modoConConexion(); recargar(true).then(()=>{ if(!E.offline) toast("Conexión recuperada ✓"); }); } });
 </script>
