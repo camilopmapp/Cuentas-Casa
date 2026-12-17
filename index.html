@@ -130,6 +130,8 @@
   .tabla{width:100%;border-collapse:collapse;font-size:14px}
   .tabla td,.tabla th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}
   .tabla td.n,.tabla th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .tabla .cel{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+  .tabla .cel .ini{margin-right:auto;vertical-align:0}
   .tabla tr.clic{cursor:pointer}
   .tabla tr.clic:hover td{background:var(--card2)}
   .tabla tr.anio td{background:var(--card2);font-weight:700}
@@ -647,7 +649,7 @@ function textoSaldo(s){
 }
 const mesesOrdenados = () => [...E.meses.keys()].sort();
 const firmado = s => { const r=Math.round(s); return r===0 ? fmt(0) : fmt(Math.abs(s))+" · debe "+(r>0?"Camilo":"Luz Derly"); };
-const saldoH = s => { const r=Math.round(s); return r===0 ? fmt(0) : `<span class="ini ${r>0?"cam":"ld"}">${r>0?"C":"L"}</span>${fmt(Math.abs(s))}`; };
+const saldoH = s => { const r=Math.round(s); return `<span class="cel">${r===0?"":`<span class="ini ${r>0?"cam":"ld"}">${r>0?"C":"L"}</span>`}<span>${fmt(Math.abs(s))}</span></span>`; };
 const clase = s => Math.round(s)>0?"pos":Math.round(s)<0?"neg":"";
 
 function render(){
