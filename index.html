@@ -173,6 +173,12 @@
   .check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px}
   .check input{width:20px;height:20px}
   /* Entrada */
+  #candado{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
+  .cand-in{width:100%;max-width:340px;text-align:center;display:flex;flex-direction:column;gap:12px}
+  .cand-ico{width:84px;height:84px;margin:0 auto 4px;border-radius:26px;display:grid;place-items:center;font-size:40px;background:linear-gradient(135deg,#047857,#10b981);box-shadow:0 10px 30px rgba(4,120,87,.35)}
+  .cand-in h2{margin:0;font-size:26px}
+  .cand-in .link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px;padding:6px}
+  #cClaveBox{display:flex;flex-direction:column;gap:8px}
   #login{max-width:400px;margin:0 auto;padding:12vh 22px 40px;text-align:center}
   #login h1{margin:0 0 6px;font-size:32px;background:linear-gradient(120deg,#16a34a,#0f766e);-webkit-background-clip:text;background-clip:text;color:transparent}
   .quien{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:26px 0 18px}
@@ -195,6 +201,20 @@
 <section id="cargando" class="vacio" style="margin-top:30vh">Cargando…</section>
 
 
+<section id="candado" class="oculto">
+  <div class="cand-in">
+    <div class="cand-ico">🔒</div>
+    <h2>Cuentas Casa</h2>
+    <p class="sub" id="cQuien"></p>
+    <button class="btn" id="cHuella">Desbloquear con huella</button>
+    <button class="link" id="cOtra">Usar contraseña</button>
+    <div id="cClaveBox" class="oculto">
+      <input id="cClave" type="password" autocomplete="current-password" placeholder="Contraseña">
+      <button class="btn sec" id="cEntrar">Entrar con contraseña</button>
+    </div>
+    <div class="error" id="cErr"></div>
+  </div>
+</section>
 <section id="login" class="oculto">
   <h1>Cuentas Casa</h1>
   <p class="sub">¿Quién eres?</p>
@@ -300,6 +320,12 @@
         <p class="titulo">Exportar</p>
         <p class="sub">Descarga todos los movimientos en un archivo de Excel.</p>
         <div class="acciones"><button class="btn sec peq" id="aExportar">Descargar Excel</button></div>
+      </div>
+      <div class="card oculto" id="aHuellaCard">
+        <p class="titulo">Huella digital</p>
+        <p class="sub">Pide tu huella (o el PIN del celular) al abrir la app y al volver después de 5 minutos. Solo en este celular.</p>
+        <label class="check"><input type="checkbox" id="aHuella"> Pedir huella al abrir</label>
+        <div class="error" id="aHuellaErr"></div>
       </div>
       <div class="card">
         <p class="titulo">Cuenta</p>
@@ -930,7 +956,65 @@ function mostrarLogin(){
   let u=null; try{ u=localStorage.getItem("cc_usuario"); }catch(e){}
   if(u){ QUIEN=u; elegir("lQuien",u); setTimeout(()=>$("pin").focus(),50); }
 }
+// ---------- Huella (candado local) ----------
+const HUELLA="cc_huella", ESPERA=5*60*1000;
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const deB64=t=>Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((t.length+3)%4)),c=>c.charCodeAt(0));
+const azar=n=>crypto.getRandomValues(new Uint8Array(n));
+function huellaGuardada(){ try{ const h=JSON.parse(localStorage.getItem(HUELLA)||"null"); return h&&h.u===E.yo?h:null; }catch(e){ return null; } }
+async function hayHuella(){ try{ return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; } }
+async function activarHuella(){
+  const cred=await navigator.credentials.create({publicKey:{
+    challenge:azar(32), rp:{name:"Cuentas Casa"},
+    user:{id:azar(16), name:EMAILS[E.yo], displayName:NOMBRES[E.yo]+" · Cuentas Casa"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},
+    timeout:60000, attestation:"none"}});
+  localStorage.setItem(HUELLA, JSON.stringify({u:E.yo,id:b64(cred.rawId)}));
+}
+async function verificarHuella(h){
+  await navigator.credentials.get({publicKey:{challenge:azar(32),allowCredentials:[{type:"public-key",id:deB64(h.id)}],userVerification:"required",timeout:60000}});
+}
+function quitarHuella(){ try{ localStorage.removeItem(HUELLA); }catch(e){} }
+let BLOQ=false, OCULTO_DESDE=0;
+function bloquear(){
+  const h=huellaGuardada(); if(!h||BLOQ) return;
+  BLOQ=true; $("cQuien").textContent=NOMBRES[E.yo]||""; $("cErr").textContent=""; $("cClave").value="";
+  $("cClaveBox").classList.add("oculto"); $("candado").classList.remove("oculto");
+  setTimeout(desbloquearHuella,250);
+}
+function desbloquear(){ BLOQ=false; $("candado").classList.add("oculto"); }
+async function desbloquearHuella(){
+  const h=huellaGuardada(); if(!h){ desbloquear(); return; }
+  $("cErr").textContent="";
+  try{ await verificarHuella(h); desbloquear(); try{ navigator.vibrate?.(15); }catch(e){} }
+  catch(e){ $("cErr").textContent = e&&e.name==="NotAllowedError" ? "No se reconoció o se canceló. Toca el botón para intentar otra vez." : "No se pudo usar la huella. Entra con tu contraseña."; }
+}
+$("cHuella").onclick=desbloquearHuella;
+$("cOtra").onclick=()=>{ $("cClaveBox").classList.remove("oculto"); $("cClave").focus(); };
+$("cEntrar").onclick=async()=>{
+  $("cErr").textContent="";
+  try{ await api.login(E.yo,$("cClave").value); quitarHuella(); $("aHuella").checked=false; desbloquear(); toast("Huella desactivada en este celular"); }
+  catch(e){ $("cErr").textContent=(e&&e.message)||"No se pudo entrar"; }
+};
+$("cClave").addEventListener("keydown",e=>{ if(e.key==="Enter") $("cEntrar").click(); });
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){ OCULTO_DESDE=Date.now(); return; }
+  if(E.yo && OCULTO_DESDE && Date.now()-OCULTO_DESDE>=ESPERA) bloquear();
+});
+async function prepararHuellaAjustes(){
+  const ok=await hayHuella(); $("aHuellaCard").classList.toggle("oculto",!ok);
+  $("aHuella").checked=!!huellaGuardada();
+}
+$("aHuella").onchange=async e=>{
+  $("aHuellaErr").textContent="";
+  if(e.target.checked){
+    try{ await activarHuella(); toast("✓ Huella activada en este celular"); }
+    catch(err){ e.target.checked=false; $("aHuellaErr").textContent = err&&err.name==="NotAllowedError" ? "Se canceló. Vuelve a intentarlo." : "No se pudo activar: "+(err.message||err); }
+  } else { quitarHuella(); toast("Huella desactivada"); }
+};
 function mostrarApp(){
+  prepararHuellaAjustes();
   $("cargando").classList.add("oculto"); $("login").classList.add("oculto"); $("app").classList.remove("oculto"); mostrarVista("resumen");
 }
 $("lQuien").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; QUIEN=b.dataset.v; elegir("lQuien",QUIEN); $("pin").focus(); });
@@ -949,7 +1033,7 @@ async function entrar(){
 }
 $("lEntrar").onclick=entrar;
 $("pin").addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); });
-$("aSalir").onclick=async()=>{ try{ await servidor("salir"); }catch(e){} E.yo=null; mostrarLogin(); };
+$("aSalir").onclick=async()=>{ quitarHuella(); try{ await servidor("salir"); }catch(e){} E.yo=null; mostrarLogin(); };
 $("aPinGuardar").onclick=async()=>{
   $("aPinErr").textContent="";
   try{ await servidor("cambiarPin",$("aPinAct").value,$("aPinNue").value); $("aPinAct").value=""; $("aPinNue").value=""; toast("Contraseña cambiada"); }
@@ -971,7 +1055,7 @@ $("aArchivo").onchange=async e=>{
 fb().then(({A,auth})=>{
   const quitar=A.onAuthStateChanged(auth, async user=>{
     quitar();
-    if(user && usuarioDe(user)){ await recargar(true); if(E.yo) mostrarApp(); else if(E.error) $("cargando").textContent="No se pudo cargar: "+E.error+". Toca para reintentar."; }
+    if(user && usuarioDe(user)){ await recargar(true); if(E.yo){ mostrarApp(); bloquear(); } else if(E.error) $("cargando").textContent="No se pudo cargar: "+E.error+". Toca para reintentar."; }
     else { if(user) await A.signOut(auth); mostrarLogin(); }
   });
 }).catch(e=>{ $("cargando").textContent="No se pudo conectar: "+(e.message||e); });
